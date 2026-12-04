@@ -3,6 +3,7 @@ import type { NodeConfig, NodeType, TokenUsage } from "@/lib/workflow/types";
 import { parseJsonSafe, render, renderJson, stringify, type TemplateScope } from "@/lib/workflow/template";
 import { callClaude, type RunMode } from "./claude";
 import { simulateClassify, simulateExtract, simulatedLatency, simulatePrompt } from "./simulate";
+import { safeFetch } from "./safe-fetch";
 
 export interface NodeResult {
   output: unknown;
@@ -38,8 +39,9 @@ const triggerExecutor: Executor = async ({ config }) => ({
   output: parseJsonSafe(config.payload, {}),
 });
 
-const PRIVATE_HOST =
-  /^(localhost|0\.0\.0\.0|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?|.*\.internal$|.*\.local$)/i;
+// Fast, readable rejection for obviously internal names. The real protection
+// is the resolved-address check in safeFetch.
+const INTERNAL_NAME = /^(localhost|.*\.localhost|.*\.internal|.*\.local|.*\.home\.arpa)$/i;
 
 export const EXECUTORS: Record<NodeType, Executor> = {
   manualTrigger: triggerExecutor,
@@ -169,27 +171,30 @@ export const EXECUTORS: Record<NodeType, Executor> = {
   },
 
   async httpRequest({ config, scope }) {
-    const url = new URL(render(config.url, scope).trim());
-    if (url.protocol !== "https:") throw new Error("Only https:// URLs are allowed.");
-    if (PRIVATE_HOST.test(url.hostname)) throw new Error("Private and local network addresses are blocked.");
+    if (process.env.CONDUIT_DISABLE_HTTP_STEP === "1") {
+      throw new Error("HTTP requests are disabled on this deployment.");
+    }
+    const rawUrl = render(config.url, scope).trim();
+    let hostname = "";
+    try {
+      hostname = new URL(rawUrl).hostname;
+    } catch {
+      throw new Error("The URL is not valid.");
+    }
+    if (INTERNAL_NAME.test(hostname)) throw new Error("Private and local network addresses are blocked.");
 
-    const method = config.method || "GET";
+    const method = ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(config.method) ? config.method : "GET";
     const body = config.body?.trim() && method !== "GET" ? JSON.stringify(renderJson(config.body, scope)) : undefined;
-    const res = await fetch(url, {
-      method,
-      body,
-      headers: { "content-type": "application/json", "user-agent": "conduit-workflow/1.0" },
-      signal: AbortSignal.timeout(10_000),
-      redirect: "error",
-    });
-    const text = (await res.text()).slice(0, 20_000);
+    const res = await safeFetch(rawUrl, { method, body });
+
+    const text = res.body.slice(0, 20_000);
     let data: unknown = text;
     try {
-      data = JSON.parse(text);
+      data = JSON.parse(res.body);
     } catch {
       /* keep text */
     }
-    if (!res.ok) throw new Error(`HTTP ${res.status} from ${url.hostname}`);
+    if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status} from ${hostname}`);
     return { output: { status: res.status, data } };
   },
 

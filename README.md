@@ -104,6 +104,7 @@ and set `CONDUIT_MODE=live` in `.env.local`, or copy `.env.example` to `.env.loc
 | `CONDUIT_MODE` | Force `live` or `demo` |
 | `SLACK_WEBHOOK_URL` | Lets Slack steps really post |
 | `CONDUIT_MAX_RUNS_PER_10_MIN` | Per-IP live-run limit (default 20) |
+| `CONDUIT_DISABLE_HTTP_STEP` | Set to `1` to turn off HTTP request steps |
 
 ### Run a workflow headlessly
 
@@ -122,7 +123,12 @@ The app deploys to Vercel with no configuration. For a public portfolio link, de
 ## Security notes
 
 - Request bodies are validated with zod, and workflows are capped at 40 steps.
-- HTTP steps allow `https://` only. They block localhost and private network ranges, refuse redirects and time out after 10 seconds, to reduce SSRF risk on a hosted instance.
+- HTTP steps are hardened against SSRF (`src/lib/server/safe-fetch.ts`):
+  - Only `https://` URLs, with no credentials embedded in the URL.
+  - Every address a hostname resolves to must be public unicast; loopback, private, link-local, CGNAT and IPv4-mapped forms are all rejected (checked with `ipaddr.js`).
+  - The connection is pinned to the address that was validated, so DNS rebinding cannot swap it.
+  - Redirects are refused, requests time out after 10 seconds, and responses are capped at 1 MB.
+  - Set `CONDUIT_DISABLE_HTTP_STEP=1` to switch the step off entirely on a public deployment.
 - Secrets live only in server environment variables, never in workflow JSON.
 - Email steps never send. Slack steps send only when the operator configures a webhook.
 
