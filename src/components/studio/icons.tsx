@@ -51,14 +51,20 @@ export function StepIcon({ type, size = 15 }: { type: NodeType; size?: number })
   );
 }
 
-export function LogoMark({ size = 22 }: { size?: number }) {
+/** The Conduit mark: a "C" drawn as a pipeline, with a trigger, an AI step and an action on it. */
+export function LogoMark({ size = 22, framed = true }: { size?: number; framed?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect x="1" y="1" width="22" height="22" rx="6" fill="var(--accent)" />
-      <circle cx="7" cy="12" r="2.2" fill="var(--accent-ink)" />
-      <circle cx="17" cy="7.5" r="2.2" fill="var(--accent-ink)" />
-      <circle cx="17" cy="16.5" r="2.2" fill="var(--accent-ink)" />
-      <path d="M9 12h2.5c1.5 0 2-4.5 3.8-4.5M11.5 12c1.5 0 2 4.5 3.8 4.5" stroke="var(--accent-ink)" strokeWidth="1.6" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden>
+      {framed && (
+        <>
+          <rect width="32" height="32" rx="8" fill="var(--panel-2)" />
+          <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" stroke="var(--line-strong)" />
+        </>
+      )}
+      <path d="M21.95 10.65A8 8 0 1 0 21.95 21.35" stroke="var(--text)" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="21.95" cy="10.65" r="2.6" fill="var(--kind-ai)" />
+      <circle cx="21.95" cy="21.35" r="2.6" fill="var(--kind-action)" />
+      <circle cx="8" cy="16" r="2.6" fill="var(--kind-trigger)" />
     </svg>
   );
 }

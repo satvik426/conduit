@@ -73,16 +73,31 @@ export async function POST(request: Request) {
   }
 
   const encoder = new TextEncoder();
+  // Once the client goes away, writing to the stream would throw, so drop events instead.
+  let closed = false;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const emit = (event: RunEvent) => controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+      const emit = (event: RunEvent) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+        } catch {
+          closed = true;
+        }
+      };
       try {
-        await runWorkflow(workflow, mode, emit);
+        await runWorkflow(workflow, mode, emit, request.signal);
       } catch (err) {
         emit({ type: "log", level: "warn", message: `Engine error: ${String(err)}`, at: Date.now() });
       } finally {
-        controller.close();
+        if (!closed) {
+          closed = true;
+          controller.close();
+        }
       }
+    },
+    cancel() {
+      closed = true;
     },
   });
 

@@ -57,9 +57,9 @@ function StepNodeInner({ id, data, selected }: NodeProps<FlowNode>) {
       : status === "success"
         ? "color-mix(in oklab, var(--success) 55%, transparent)"
         : status === "running"
-          ? "var(--accent)"
+          ? "var(--signal)"
           : selected
-            ? "var(--text)"
+            ? `color-mix(in oklab, ${kind.color} 75%, transparent)`
             : "var(--line-strong)";
 
   return (
@@ -67,9 +67,14 @@ function StepNodeInner({ id, data, selected }: NodeProps<FlowNode>) {
       className={`relative w-[236px] rounded-[14px] bg-panel-2 transition-[box-shadow,opacity] duration-200 ${
         status === "running" ? "node-running" : ""
       } ${status === "skipped" ? "opacity-45" : ""}`}
-      style={{ boxShadow: `0 0 0 1px ${ring}, 0 10px 30px -12px rgb(0 0 0 / 0.7)` }}
+      style={{
+        boxShadow: `0 0 0 ${selected && status === "idle" ? 1.5 : 1}px ${ring}, 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -14px rgb(0 0 0 / 0.8)`,
+      }}
     >
-      <div className="h-[3px] rounded-t-[14px]" style={{ background: kind.color, opacity: 0.85 }} />
+      <div
+        className="absolute inset-x-3 top-0 h-px"
+        style={{ background: `linear-gradient(90deg, transparent, ${kind.color}, transparent)`, opacity: 0.7 }}
+      />
       <div className="flex items-start gap-2.5 px-3 pt-2.5 pb-2">
         <StepIcon type={data.type} />
         <div className="min-w-0 flex-1">
@@ -135,7 +140,7 @@ function StatusChip({
   switch (status) {
     case "running":
       return (
-        <span className="flex items-center gap-1 text-accent">
+        <span className="flex items-center gap-1 text-signal">
           <Loader2 size={11} className="animate-spin" /> running
         </span>
       );

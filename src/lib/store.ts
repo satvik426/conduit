@@ -21,7 +21,7 @@ export interface StepResult {
 }
 
 export interface RunState {
-  status: "idle" | "running" | "success" | "error";
+  status: "idle" | "running" | "success" | "error" | "stopped";
   nodeStatus: Record<string, NodeStatus>;
   results: Record<string, StepResult>;
   events: RunEvent[];
@@ -31,6 +31,69 @@ export interface RunState {
 
 const EMPTY_RUN: RunState = { status: "idle", nodeStatus: {}, results: {}, events: [] };
 const STORAGE_KEY = "conduit:workflow:v1";
+
+export interface Toast {
+  id: number;
+  tone: "info" | "success" | "error";
+  text: string;
+}
+
+/**
+ * Makes an imported or restored workflow safe to render: unknown step types are dropped,
+ * missing config keys get their defaults, and edges to missing steps are removed.
+ */
+export function sanitizeWorkflow(raw: unknown): { workflow: Workflow; dropped: number } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const wf = raw as Partial<Workflow>;
+  if (!Array.isArray(wf.nodes) || !Array.isArray(wf.edges)) return null;
+  let dropped = 0;
+  const nodes: Workflow["nodes"] = [];
+  for (const n of wf.nodes as unknown[]) {
+    const node = n as Partial<Workflow["nodes"][number]> | null;
+    const type = node?.data?.type;
+    const def = type ? NODE_DEFINITIONS[type] : undefined;
+    if (!node || typeof node.id !== "string" || !def || !type) {
+      dropped++;
+      continue;
+    }
+    const config: Record<string, string> = { ...def.defaults };
+    for (const [k, v] of Object.entries(node.data?.config ?? {})) if (typeof v === "string") config[k] = v;
+    const x = Number(node.position?.x);
+    const y = Number(node.position?.y);
+    nodes.push({
+      id: node.id,
+      type: "step",
+      position: { x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : 0 },
+      data: { type, label: typeof node.data?.label === "string" ? node.data.label : def.title, config },
+    });
+  }
+  const ids = new Set(nodes.map((n) => n.id));
+  const edges = (wf.edges as unknown[]).flatMap((e) => {
+    const edge = e as Partial<Workflow["edges"][number]> | null;
+    if (!edge || typeof edge.source !== "string" || typeof edge.target !== "string") return [];
+    if (!ids.has(edge.source) || !ids.has(edge.target)) return [];
+    return [
+      {
+        id: typeof edge.id === "string" ? edge.id : `${edge.source}-${edge.target}`,
+        source: edge.source,
+        target: edge.target,
+        sourceHandle: typeof edge.sourceHandle === "string" ? edge.sourceHandle : null,
+      },
+    ];
+  });
+  return {
+    workflow: {
+      id: typeof wf.id === "string" ? wf.id : crypto.randomUUID(),
+      name: typeof wf.name === "string" && wf.name.trim() ? wf.name.slice(0, 200) : "Imported workflow",
+      nodes,
+      edges,
+    },
+    dropped,
+  };
+}
+
+let runController: AbortController | null = null;
+let toastSeq = 0;
 
 interface StudioState {
   workflowId: string;
@@ -44,6 +107,11 @@ interface StudioState {
   problems: string[];
   /** Increments on every load so the canvas remounts and re-frames. */
   loadSeq: number;
+  toasts: Toast[];
+  /** Panels that become overlays on narrow screens. */
+  libraryOpen: boolean;
+  inspectorOpen: boolean;
+  shortcutsOpen: boolean;
 
   hydrate: () => void;
   loadWorkflow: (wf: Workflow) => void;
@@ -60,7 +128,15 @@ interface StudioState {
   setGalleryOpen: (open: boolean) => void;
   toWorkflow: () => Workflow;
   runWorkflow: () => Promise<void>;
+  stopRun: () => void;
   clearRun: () => void;
+  duplicateStep: (id: string) => void;
+  importWorkflow: (raw: unknown) => boolean;
+  toast: (text: string, tone?: Toast["tone"]) => void;
+  dismissToast: (id: number) => void;
+  setLibraryOpen: (open: boolean) => void;
+  setInspectorOpen: (open: boolean) => void;
+  setShortcutsOpen: (open: boolean) => void;
 }
 
 const toFlowNodes = (wf: Workflow): FlowNode[] =>
@@ -99,16 +175,20 @@ export const useStudio = create<StudioState>()((set, get) => {
     galleryOpen: false,
     problems: [],
     loadSeq: 0,
+    toasts: [],
+    libraryOpen: false,
+    inspectorOpen: false,
+    shortcutsOpen: false,
 
     hydrate: () => {
       let restored: Workflow | null = null;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) restored = JSON.parse(raw) as Workflow;
+        if (raw) restored = sanitizeWorkflow(JSON.parse(raw))?.workflow ?? null;
       } catch {
         restored = null;
       }
-      if (restored && restored.nodes?.length) get().loadWorkflow(restored);
+      if (restored && restored.nodes.length) get().loadWorkflow(restored);
       else {
         get().loadTemplate(TEMPLATES[0].slug);
         set({ galleryOpen: true });
@@ -120,12 +200,15 @@ export const useStudio = create<StudioState>()((set, get) => {
     },
 
     loadWorkflow: (wf) => {
+      runController?.abort();
+      runController = null;
       set({
         workflowId: wf.id,
         name: wf.name,
         nodes: toFlowNodes(wf),
         edges: toFlowEdges(wf),
         selectedId: null,
+        inspectorOpen: false,
         run: EMPTY_RUN,
         loadSeq: get().loadSeq + 1,
       });
@@ -166,7 +249,7 @@ export const useStudio = create<StudioState>()((set, get) => {
       const def = NODE_DEFINITIONS[type];
       const nodes = get().nodes;
       if (isTrigger(type) && nodes.some((n) => isTrigger(n.data.type))) {
-        set({ problems: ["A workflow can only have one trigger. Delete the current trigger first.", ...get().problems] });
+        get().toast("A workflow has exactly one trigger. Delete the current one first.", "error");
         return;
       }
       const id = `${type.replace(/[A-Z]/g, (m) => "_" + m.toLowerCase())}_${Math.random().toString(36).slice(2, 7)}`;
@@ -178,9 +261,54 @@ export const useStudio = create<StudioState>()((set, get) => {
         data: { type, label: def.title, config: { ...def.defaults } },
         selected: true,
       };
-      set({ nodes: [...nodes.map((n) => ({ ...n, selected: false })), node], selectedId: id });
+      set({ nodes: [...nodes.map((n) => ({ ...n, selected: false })), node], selectedId: id, libraryOpen: false });
       touch();
     },
+
+    duplicateStep: (id) => {
+      const src = get().nodes.find((n) => n.id === id);
+      if (!src) return;
+      if (isTrigger(src.data.type)) {
+        get().toast("Triggers can't be duplicated: a workflow has exactly one.", "error");
+        return;
+      }
+      const copyId = `${src.data.type.replace(/[A-Z]/g, (m) => "_" + m.toLowerCase())}_${Math.random().toString(36).slice(2, 7)}`;
+      const copy: FlowNode = {
+        id: copyId,
+        type: "step",
+        position: { x: src.position.x + 40, y: src.position.y + 60 },
+        data: { ...src.data, label: `${src.data.label} copy`, config: { ...src.data.config } },
+        selected: true,
+      };
+      set({ nodes: [...get().nodes.map((n) => ({ ...n, selected: false })), copy], selectedId: copyId });
+      touch();
+    },
+
+    importWorkflow: (raw) => {
+      const result = sanitizeWorkflow(raw);
+      if (!result || result.workflow.nodes.length === 0) {
+        get().toast("That file isn't a Conduit workflow export.", "error");
+        return false;
+      }
+      get().loadWorkflow(result.workflow);
+      get().toast(
+        result.dropped
+          ? `Imported "${result.workflow.name}". ${result.dropped} unsupported step${result.dropped === 1 ? " was" : "s were"} left out.`
+          : `Imported "${result.workflow.name}".`,
+        result.dropped ? "info" : "success",
+      );
+      return true;
+    },
+
+    toast: (text, tone = "info") => {
+      const id = ++toastSeq;
+      set({ toasts: [...get().toasts.slice(-2), { id, tone, text }] });
+      setTimeout(() => get().dismissToast(id), 4200);
+    },
+    dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
+    setLibraryOpen: (open) => set({ libraryOpen: open }),
+    setInspectorOpen: (open) => set({ inspectorOpen: open }),
+    setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
 
     updateConfig: (id, key, value) => {
       set({
@@ -205,7 +333,7 @@ export const useStudio = create<StudioState>()((set, get) => {
       touch();
     },
 
-    select: (id) => set({ selectedId: id }),
+    select: (id) => set({ selectedId: id, inspectorOpen: id !== null }),
     setGalleryOpen: (open) => set({ galleryOpen: open }),
 
     toWorkflow: () => {
@@ -225,13 +353,34 @@ export const useStudio = create<StudioState>()((set, get) => {
 
     clearRun: () => set({ run: EMPTY_RUN }),
 
+    stopRun: () => {
+      if (!runController) return;
+      runController.abort();
+      runController = null;
+      const run = get().run;
+      set({
+        run: {
+          ...run,
+          status: "stopped",
+          nodeStatus: Object.fromEntries(
+            Object.entries(run.nodeStatus).map(([k, v]) => [k, v === "queued" || v === "running" ? "idle" : v]),
+          ),
+          events: [...run.events, { type: "log", level: "warn", message: "Run stopped. No further steps were started.", at: Date.now() }],
+        },
+      });
+    },
+
     runWorkflow: async () => {
       if (get().run.status === "running") return;
       const workflow = get().toWorkflow();
       const queued = Object.fromEntries(workflow.nodes.map((n) => [n.id, "queued" as NodeStatus]));
       set({ run: { ...EMPTY_RUN, status: "running", nodeStatus: queued, startedAt: Date.now() } });
+      const controller = new AbortController();
+      runController = controller;
 
       const apply = (event: RunEvent) => {
+        // Ignore late events from a run that was stopped or replaced.
+        if (controller.signal.aborted) return;
         const run = get().run;
         const next: RunState = { ...run, events: [...run.events, event] };
         switch (event.type) {
@@ -279,6 +428,7 @@ export const useStudio = create<StudioState>()((set, get) => {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ workflow }),
+          signal: controller.signal,
         });
         if (!res.ok || !res.body) {
           const msg = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
@@ -294,10 +444,16 @@ export const useStudio = create<StudioState>()((set, get) => {
           buffer = lines.pop() ?? "";
           for (const line of lines) if (line.trim()) apply(JSON.parse(line) as RunEvent);
         }
-        if (get().run.status === "running") set({ run: { ...get().run, status: "error" } });
+        if (!controller.signal.aborted && get().run.status === "running") set({ run: { ...get().run, status: "error" } });
       } catch (err) {
-        apply({ type: "log", level: "warn", message: err instanceof Error ? err.message : String(err), at: Date.now() });
+        if (controller.signal.aborted) return;
+        const message =
+          err instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : err instanceof Error ? err.message : String(err);
+        apply({ type: "log", level: "warn", message, at: Date.now() });
         set({ run: { ...get().run, status: "error" } });
+        get().toast(message, "error");
+      } finally {
+        if (runController === controller) runController = null;
       }
     },
   };

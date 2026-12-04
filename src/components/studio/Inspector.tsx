@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, Check, Copy, Info, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, CopyPlus, Copy, Info, Trash2, X } from "lucide-react";
 import { useStudio, type FlowNode, type StepResult } from "@/lib/store";
 import { KIND_META, NODE_DEFINITIONS, isTrigger, type FieldDef } from "@/lib/workflow/registry";
 import { StepIcon } from "./icons";
@@ -9,9 +9,24 @@ import { StepIcon } from "./icons";
 export function Inspector() {
   const selectedId = useStudio((s) => s.selectedId);
   const node = useStudio((s) => s.nodes.find((n) => n.id === s.selectedId));
+  const setInspectorOpen = useStudio((s) => s.setInspectorOpen);
+  const select = useStudio((s) => s.select);
 
   return (
-    <aside className="flex w-[368px] shrink-0 flex-col border-l border-line bg-panel" aria-label="Inspector">
+    <aside
+      className="relative flex w-[368px] max-w-[100vw] shrink-0 flex-col border-l border-line bg-panel shadow-[-24px_0_48px_-24px_rgb(0_0_0/0.8)] xl:shadow-none"
+      aria-label="Inspector"
+    >
+      <button
+        onClick={() => {
+          select(null);
+          setInspectorOpen(false);
+        }}
+        className="absolute top-3 right-3 z-10 grid h-7 w-7 place-items-center rounded-lg text-faint hover:bg-panel-2 hover:text-text xl:hidden"
+        aria-label="Close inspector"
+      >
+        <X size={15} />
+      </button>
       {node && selectedId ? <StepInspector key={node.id} node={node} /> : <WorkflowOverview />}
     </aside>
   );
@@ -22,13 +37,14 @@ function StepInspector({ node }: { node: FlowNode }) {
   const updateConfig = useStudio((s) => s.updateConfig);
   const updateLabel = useStudio((s) => s.updateLabel);
   const removeStep = useStudio((s) => s.removeStep);
+  const duplicateStep = useStudio((s) => s.duplicateStep);
   const result = useStudio((s) => s.run.results[node.id]);
   const [tab, setTab] = useState<"config" | "output">(result ? "output" : "config");
 
   return (
     <>
       <div className="border-b border-line px-4 pt-4 pb-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 pr-8 xl:pr-0">
           <StepIcon type={node.data.type} size={16} />
           <div className="min-w-0 flex-1">
             <input
@@ -43,6 +59,16 @@ function StepInspector({ node }: { node: FlowNode }) {
               <span className="font-mono">{node.id}</span>
             </div>
           </div>
+          {!isTrigger(node.data.type) && (
+            <button
+              onClick={() => duplicateStep(node.id)}
+              className="grid h-8 w-8 place-items-center rounded-lg text-faint transition-colors hover:bg-panel-2 hover:text-text"
+              aria-label="Duplicate step"
+              title="Duplicate step (Ctrl+D)"
+            >
+              <CopyPlus size={15} />
+            </button>
+          )}
           <button
             onClick={() => removeStep(node.id)}
             className="grid h-8 w-8 place-items-center rounded-lg text-faint transition-colors hover:bg-panel-2 hover:text-danger"
@@ -282,7 +308,7 @@ function WorkflowOverview() {
 
   return (
     <div className="flex-1 overflow-y-auto p-4">
-      <h2 className="text-[15px] font-medium">Workflow</h2>
+      <h2 className="font-display text-[24px] leading-8">Workflow</h2>
       <p className="mt-1 text-[12.5px] leading-5 text-muted">Select a step to configure it, or press Run to execute the whole graph.</p>
 
       <dl className="mt-4 grid grid-cols-3 gap-2 text-[11.5px]">
@@ -300,7 +326,7 @@ function WorkflowOverview() {
         ) : (
           <ul className="space-y-1.5">
             {problems.map((p) => (
-              <li key={p} className="flex gap-2 rounded-lg border border-[var(--kind-trigger)]/25 bg-[var(--kind-trigger)]/5 px-3 py-2 text-[12.5px] leading-5 text-[var(--kind-trigger)]">
+              <li key={p} className="flex gap-2 rounded-lg border border-warning/25 bg-warning/5 px-3 py-2 text-[12.5px] leading-5 text-warning">
                 <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {p}
               </li>
             ))}

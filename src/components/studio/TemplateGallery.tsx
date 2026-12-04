@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ArrowRight, X } from "lucide-react";
 import { useStudio } from "@/lib/store";
 import { TEMPLATES } from "@/lib/workflow/templates";
@@ -12,6 +12,12 @@ export function TemplateGallery() {
   const setOpen = useStudio((s) => s.setGalleryOpen);
   const loadTemplate = useStudio((s) => s.loadTemplate);
   const loadWorkflow = useStudio((s) => s.loadWorkflow);
+  const mode = useStudio((s) => s.serverMode);
+  const firstRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (open) firstRef.current?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -41,7 +47,7 @@ export function TemplateGallery() {
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-6 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/65 p-4 backdrop-blur-[3px] sm:p-6"
       onClick={() => setOpen(false)}
       role="dialog"
       aria-modal="true"
@@ -53,16 +59,21 @@ export function TemplateGallery() {
       >
         <div className="flex items-start justify-between border-b border-line px-6 pt-6 pb-5">
           <div>
-            <div className="mb-3 flex items-center gap-2">
-              <LogoMark size={20} />
+            <div className="mb-4 flex items-center gap-2">
+              <LogoMark size={24} />
               <span className="text-[13px] font-semibold">Conduit</span>
+              {mode === "demo" && (
+                <span className="ml-1 rounded-full border border-line px-2 py-0.5 text-[11px] text-faint">
+                  Demo mode · no API key needed
+                </span>
+              )}
             </div>
-            <h2 id="gallery-title" className="text-[22px] font-semibold tracking-tight">
-              Automate the busywork. Keep the judgment.
+            <h2 id="gallery-title" className="font-display text-[30px] leading-9 tracking-[-0.01em] sm:text-[34px] sm:leading-10">
+              Automate the busywork. <em className="text-muted">Keep the judgment.</em>
             </h2>
-            <p className="mt-1.5 max-w-[560px] text-[13.5px] leading-6 text-muted">
-              Build AI workflows on a canvas: triggers, Claude-powered steps, branching logic and real actions. Pick a
-              template to see one run end to end.
+            <p className="mt-2 max-w-[560px] text-[13.5px] leading-6 text-muted">
+              Wire triggers, Claude-powered steps, branching logic and real actions together on a canvas, then watch
+              every step run. Open a template to see one work end to end.
             </p>
           </div>
           <button
@@ -75,12 +86,13 @@ export function TemplateGallery() {
         </div>
 
         <div className="grid grid-cols-1 gap-3 p-6 sm:grid-cols-2">
-          {TEMPLATES.map((t) => {
+          {TEMPLATES.map((t, idx) => {
             const wf = t.build();
             const types = [...new Set(wf.nodes.map((n) => n.data.type))].slice(0, 6);
             return (
               <button
                 key={t.slug}
+                ref={idx === 0 ? firstRef : undefined}
                 onClick={() => loadTemplate(t.slug)}
                 className="group flex flex-col rounded-xl border border-line bg-panel-2 p-4 text-left transition-colors hover:border-line-strong hover:bg-panel-3"
               >
@@ -113,7 +125,7 @@ export function TemplateGallery() {
         </div>
 
         <div className="flex items-center justify-between border-t border-line px-6 py-4 text-[12.5px]">
-          <span className="text-faint">Your workflow is saved in this browser automatically.</span>
+          <span className="hidden text-faint sm:inline">Your work is saved in this browser as you go.</span>
           <button onClick={startBlank} className="rounded-lg px-3 py-1.5 text-muted hover:bg-panel-2 hover:text-text">
             Start from a blank canvas
           </button>

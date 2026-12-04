@@ -23,7 +23,7 @@ export function NodeLibrary() {
   }, [query]);
 
   return (
-    <aside className="flex w-[256px] shrink-0 flex-col border-r border-line bg-panel">
+    <aside className="flex h-full w-[256px] shrink-0 flex-col border-r border-line bg-panel shadow-[24px_0_48px_-24px_rgb(0_0_0/0.8)] lg:shadow-none" aria-label="Step library">
       <div className="p-3">
         <label className="flex h-8 items-center gap-2 rounded-lg border border-line bg-panel-2 px-2.5 text-muted focus-within:border-line-strong">
           <Search size={14} />
@@ -54,13 +54,13 @@ export function NodeLibrary() {
                       e.dataTransfer.effectAllowed = "move";
                     }}
                     onClick={() => addStep(def.type)}
-                    className="group flex w-full cursor-grab items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-panel-2 active:cursor-grabbing"
+                    className="group flex w-full cursor-grab items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-panel-2 active:cursor-grabbing"
                     title="Drag onto the canvas or click to add"
                   >
                     <StepIcon type={def.type} size={13} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] leading-5 text-text">{def.title}</span>
-                      <span className="block text-[11.5px] leading-4 text-faint">{def.description}</span>
+                      <span className="line-clamp-2 block text-[11.5px] leading-4 text-faint">{def.description}</span>
                     </span>
                     <Plus size={14} className="mt-1 text-faint opacity-0 transition-opacity group-hover:opacity-100" />
                   </button>
@@ -72,8 +72,8 @@ export function NodeLibrary() {
       </div>
 
       <div className="border-t border-line p-3 text-[11.5px] leading-4 text-faint">
-        Drag steps onto the canvas. Connect an output dot to an input dot. Press{" "}
-        <kbd className="rounded border border-line bg-panel-2 px-1 font-mono text-[10px] text-muted">Del</kbd> to remove.
+        Drag a step onto the canvas, then connect an output dot to an input dot. Press{" "}
+        <kbd className="rounded border border-line bg-panel-2 px-1 font-mono text-[10px] text-muted">?</kbd> for shortcuts.
       </div>
     </aside>
   );

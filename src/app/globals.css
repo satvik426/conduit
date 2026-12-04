@@ -1,24 +1,26 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #0a0b0d;
-  --panel: #101216;
-  --panel-2: #15181d;
-  --panel-3: #1b1f25;
-  --line: #22262d;
-  --line-strong: #2e333b;
-  --text: #e9ebee;
-  --muted: #8d949e;
-  --faint: #5b626c;
-  --accent: #c8f36a;
-  --accent-ink: #11140a;
-  --danger: #ff6b6b;
-  --success: #4fd1a1;
+  --bg: #0b0b0c;
+  --panel: #111113;
+  --panel-2: #17171a;
+  --panel-3: #1f1f23;
+  --line: #242428;
+  --line-strong: #323238;
+  --text: #ededeb;
+  --muted: #9b9ba3;
+  --faint: #66666e;
+  --accent: #f2efe8;
+  --accent-ink: #0b0b0c;
+  --signal: #f2efe8;
+  --danger: #f87171;
+  --success: #4ade80;
+  --warning: #f5b544;
 
-  --kind-trigger: #f4b54c;
-  --kind-ai: #b39dff;
-  --kind-logic: #5ec6f0;
-  --kind-action: #4fd1a1;
+  --kind-trigger: #f5b544;
+  --kind-ai: #a78bfa;
+  --kind-logic: #38bdf8;
+  --kind-action: #34d399;
 
   color-scheme: dark;
 }
@@ -37,8 +39,11 @@
   --color-accent-ink: var(--accent-ink);
   --color-danger: var(--danger);
   --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-signal: var(--signal);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-instrument);
 }
 
 html,
@@ -51,10 +56,11 @@ body {
 body {
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--accent) 35%, transparent);
+  background: color-mix(in oklab, var(--kind-ai) 35%, transparent);
 }
 
 * {
@@ -63,7 +69,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid color-mix(in oklab, var(--kind-ai) 70%, white);
   outline-offset: 2px;
 }
 
@@ -71,21 +77,21 @@ body {
 
 .react-flow {
   --xy-background-color: var(--bg);
-  --xy-edge-stroke: #3a404a;
+  --xy-edge-stroke: #3a3a41;
   --xy-edge-stroke-width: 1.5;
   --xy-edge-stroke-selected: var(--text);
   --xy-connectionline-stroke: var(--accent);
   --xy-handle-background-color: var(--panel-3);
   --xy-handle-border-color: var(--muted);
   --xy-minimap-background-color: var(--panel);
-  --xy-minimap-mask-background-color: rgb(10 11 13 / 0.7);
+  --xy-minimap-mask-background-color: rgb(11 11 12 / 0.7);
   --xy-controls-button-background-color: var(--panel-2);
   --xy-controls-button-background-color-hover: var(--panel-3);
   --xy-controls-button-color: var(--muted);
   --xy-controls-button-color-hover: var(--text);
   --xy-controls-button-border-color: var(--line);
-  --xy-selection-background-color: rgb(200 243 106 / 0.06);
-  --xy-selection-border: 1px dashed rgb(200 243 106 / 0.5);
+  --xy-selection-background-color: rgb(242 239 232 / 0.04);
+  --xy-selection-border: 1px dashed rgb(242 239 232 / 0.35);
 }
 
 .react-flow__node-step {
@@ -130,13 +136,13 @@ body {
 }
 
 .edge-running path.react-flow__edge-path {
-  stroke: var(--accent);
+  stroke: var(--signal);
   stroke-dasharray: 6 6;
   animation: dash 0.6s linear infinite;
 }
 
 .edge-done path.react-flow__edge-path {
-  stroke: color-mix(in oklab, var(--success) 70%, #3a404a);
+  stroke: color-mix(in oklab, var(--success) 55%, #3a3a41);
 }
 
 .edge-idle-branch path.react-flow__edge-path {
@@ -152,10 +158,10 @@ body {
 
 @keyframes pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 rgb(200 243 106 / 0.45);
+    box-shadow: 0 0 0 0 rgb(242 239 232 / 0.35);
   }
   100% {
-    box-shadow: 0 0 0 10px rgb(200 243 106 / 0);
+    box-shadow: 0 0 0 12px rgb(242 239 232 / 0);
   }
 }
 
@@ -178,7 +184,45 @@ body {
   animation: fade-up 220ms ease-out both;
 }
 
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.slide-in-right {
+  animation: slide-in-right 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast-in {
+  animation: toast-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Hairline grain so large dark surfaces don't read as flat fills. */
+.grain {
+  background-image: radial-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px);
+  background-size: 3px 3px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .slide-in-right,
+  .toast-in,
   .node-running,
   .fade-up,
   .edge-running path.react-flow__edge-path {

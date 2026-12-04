@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, type DragEvent } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -12,6 +12,7 @@ import {
   type Connection,
   type Edge,
 } from "@xyflow/react";
+import { LayoutTemplate, MousePointerClick } from "lucide-react";
 import { useStudio, type FlowNode } from "@/lib/store";
 import { KIND_META, NODE_DEFINITIONS } from "@/lib/workflow/registry";
 import type { NodeType } from "@/lib/workflow/types";
@@ -30,7 +31,23 @@ export function Canvas() {
   const addStep = useStudio((s) => s.addStep);
   const select = useStudio((s) => s.select);
   const loadSeq = useStudio((s) => s.loadSeq);
-  const { screenToFlowPosition } = useReactFlow();
+  const setGalleryOpen = useStudio((s) => s.setGalleryOpen);
+  const setLibraryOpen = useStudio((s) => s.setLibraryOpen);
+  const { screenToFlowPosition, fitView } = useReactFlow();
+
+  // Re-frame the graph when the window changes size (rotation, resizing, panels docking).
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const onResize = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void fitView({ padding: "8%", maxZoom: 1, duration: 200 }), 150);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [fitView]);
 
   const styledEdges = useMemo<Edge[]>(() => {
     if (run.status === "idle") return edges;
@@ -79,6 +96,7 @@ export function Canvas() {
   );
 
   return (
+    <>
     <ReactFlow
       key={loadSeq}
       fitView
@@ -98,13 +116,17 @@ export function Canvas() {
         e.dataTransfer.dropEffect = "move";
       }}
       deleteKeyCode={["Backspace", "Delete"]}
+      snapToGrid
+      snapGrid={[11, 11]}
+      panOnScroll
+      zoomOnPinch
       defaultEdgeOptions={{ type: "smoothstep" }}
       minZoom={0.3}
       maxZoom={1.75}
       proOptions={{ hideAttribution: true }}
       aria-label="Workflow canvas"
     >
-      <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="#262a31" />
+      <Background variant={BackgroundVariant.Dots} gap={22} size={1.1} color="#2a2a30" />
       <Controls showInteractive={false} position="bottom-left" />
       <MiniMap
         position="bottom-right"
@@ -112,9 +134,44 @@ export function Canvas() {
         zoomable
         nodeColor={(n) => KIND_META[NODE_DEFINITIONS[(n as FlowNode).data.type].kind].color}
         nodeBorderRadius={6}
-        maskColor="rgb(10 11 13 / 0.72)"
+        maskColor="rgb(11 11 12 / 0.72)"
         style={{ width: 144, height: 90 }}
+        className="!hidden md:!block"
       />
     </ReactFlow>
+    {nodes.length === 0 && (
+      <div className="pointer-events-none absolute inset-0 grid place-items-center p-6">
+        <div className="pointer-events-auto max-w-[340px] text-center">
+          <div className="mx-auto mb-4 grid h-11 w-11 place-items-center rounded-xl border border-line-strong bg-panel-2 text-muted">
+            <MousePointerClick size={18} />
+          </div>
+          <h2 className="font-display text-[26px] leading-8 text-text">An empty canvas</h2>
+          <p className="mt-2 text-[13px] leading-5 text-muted">
+            Start with a trigger from the step library, or open a template that already runs end to end.
+          </p>
+          <div className="mt-5 flex justify-center gap-2">
+            <button
+              onClick={() => setGalleryOpen(true)}
+              className="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[12.5px] font-semibold text-accent-ink hover:brightness-95"
+            >
+              <LayoutTemplate size={14} /> Browse templates
+            </button>
+            <button
+              onClick={() => {
+                addStep("manualTrigger", { x: 0, y: 0 });
+                requestAnimationFrame(() => void fitView({ padding: "40%", maxZoom: 1 }));
+              }}
+              className="h-8 rounded-lg border border-line-strong px-3 text-[12.5px] text-muted hover:bg-panel-2 hover:text-text"
+            >
+              Add a manual trigger
+            </button>
+          </div>
+          <button onClick={() => setLibraryOpen(true)} className="mt-3 text-[12px] text-faint underline-offset-2 hover:underline lg:hidden">
+            Open the step library
+          </button>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

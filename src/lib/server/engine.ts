@@ -13,7 +13,12 @@ type Status = "pending" | "success" | "error" | "skipped";
  * together in a wave, so independent branches execute in parallel.
  * Events are pushed to `emit` as they happen.
  */
-export async function runWorkflow(workflow: Workflow, mode: RunMode, emit: (e: RunEvent) => void) {
+export async function runWorkflow(
+  workflow: Workflow,
+  mode: RunMode,
+  emit: (e: RunEvent) => void,
+  signal?: AbortSignal,
+) {
   const started = Date.now();
   const runId = crypto.randomUUID();
   emit({ type: "run_start", runId, mode, at: started });
@@ -46,6 +51,8 @@ export async function runWorkflow(workflow: Workflow, mode: RunMode, emit: (e: R
   };
 
   while ([...status.values()].includes("pending")) {
+    // The client stopped the run or disconnected: start no new steps (and spend no more tokens).
+    if (signal?.aborted) break;
     const wave = [...status.entries()]
       .filter(([id, s]) => s === "pending" && incoming.get(id)!.every((e) => status.get(e.source) !== "pending"))
       .map(([id]) => id);

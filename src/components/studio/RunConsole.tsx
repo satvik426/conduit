@@ -24,17 +24,18 @@ export function RunConsole() {
 
   return (
     <section
-      className={`shrink-0 border-t border-line bg-panel transition-[height] duration-200 ${open ? "h-[232px]" : "h-[38px]"}`}
+      className={`flex shrink-0 flex-col border-t border-line bg-panel transition-[height] duration-200 ${open ? "h-[168px] md:h-[232px]" : "h-[38px]"}`}
       aria-label="Run console"
     >
-      <div className="flex h-[38px] items-center gap-3 px-3 text-[12px]">
+      <div className="flex h-[38px] shrink-0 items-center gap-3 px-3 text-[12px]">
         <button onClick={() => setCollapsed(open)} className="flex items-center gap-1.5 font-medium text-muted hover:text-text">
           <TerminalSquare size={14} /> Run console
           {open ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+          {!open && run.events.length > 0 && <span className="font-mono text-[11px] text-faint">{run.events.length} events</span>}
         </button>
         <RunBadge status={run.status} />
         {s && (
-          <div className="flex items-center gap-4 font-mono text-[11.5px] text-faint">
+          <div className="hidden items-center gap-4 font-mono text-[11.5px] text-faint md:flex">
             <span>
               <span className="text-muted">{(s.durationMs / 1000).toFixed(2)}s</span> total
             </span>
@@ -61,11 +62,12 @@ export function RunConsole() {
       </div>
 
       {open && (
-        <ol ref={listRef} className="h-[194px] overflow-y-auto border-t border-line px-3 py-2 font-mono text-[11.5px] leading-6">
+        <ol ref={listRef} className="min-h-0 flex-1 overflow-y-auto border-t border-line px-3 py-2 font-mono text-[11.5px] leading-6">
           {run.events.length === 0 ? (
             <li className="pt-2 text-faint">
-              No runs yet. Press <span className="text-muted">Run</span> or{" "}
-              <span className="text-muted">Ctrl + Enter</span> to execute the workflow and watch each step here.
+              Nothing has run yet. Press <span className="text-muted">Run</span> or{" "}
+              <span className="text-muted">Ctrl + Enter</span> and each step will report here as it starts, finishes or
+              gets skipped.
             </li>
           ) : (
             run.events.map((e, i) => (
@@ -105,7 +107,7 @@ function EventRow({
       body = <>Run {event.runId.slice(0, 8)} started in {event.mode} mode</>;
       break;
     case "node_start":
-      tag = <Tag color="var(--accent)">RUN</Tag>;
+      tag = <Tag color="var(--signal)">RUN</Tag>;
       body = name;
       break;
     case "node_success":
@@ -145,8 +147,8 @@ function EventRow({
       body = <>Run {event.status === "success" ? "completed" : "finished with errors"}</>;
       break;
     case "log":
-      tag = <Tag color="var(--kind-trigger)">{event.level.toUpperCase()}</Tag>;
-      body = <span className="text-[var(--kind-trigger)]">{event.message}</span>;
+      tag = <Tag color="var(--warning)">{event.level.toUpperCase()}</Tag>;
+      body = <span className="text-warning">{event.message}</span>;
       break;
   }
 
@@ -170,7 +172,8 @@ function Tag({ color, children }: { color: string; children: React.ReactNode }) 
 function RunBadge({ status }: { status: string }) {
   if (status === "idle") return null;
   const map: Record<string, [string, string]> = {
-    running: ["Running", "var(--accent)"],
+    running: ["Running", "var(--signal)"],
+    stopped: ["Stopped", "var(--warning)"],
     success: ["Succeeded", "var(--success)"],
     error: ["Failed", "var(--danger)"],
   };

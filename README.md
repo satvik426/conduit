@@ -1,8 +1,15 @@
-# Conduit
+<p align="center">
+  <img src="docs/logo.svg" width="64" height="64" alt="Conduit logo" />
+</p>
 
-**A visual workflow builder for AI automation.** Drag triggers, Claude-powered steps, branching logic and real actions onto a canvas, then run the whole graph and watch every step execute live.
+<h1 align="center">Conduit</h1>
 
-![Conduit editor running the support triage workflow](docs/screenshot.png)
+<p align="center">
+  <strong>A visual workflow builder for AI automation.</strong><br />
+  Drag triggers, Claude-powered steps, branching logic and real actions onto a canvas, then run the whole graph and watch every step execute live.
+</p>
+
+![Conduit editor after running the inbound lead qualification workflow](docs/screenshot.png)
 
 > Built with Next.js 16, React 19, TypeScript, React Flow and the Anthropic SDK.
 
@@ -24,9 +31,13 @@ Most "AI automation" demos are a single prompt behind a button. Real automation 
 - **Template variables.** Any field can reference earlier data: `{{trigger.email}}`, `{{input.category}}`, `{{steps.extract.budget}}`. The inspector lists the variables a step can use, and you click one to copy it.
 - **Actions.** HTTPS requests to any public API, Slack messages (real when a webhook is configured) and email composition (sandboxed by design).
 - **Demo mode.** Without an API key, AI steps return realistic simulated output, so anyone can try the deployed app at no cost.
-- **Portable.** Workflows autosave in the browser and export or import as JSON. Any exported workflow can be run headlessly with a `POST` to `/api/run`.
+- **Portable.** Workflows autosave in the browser and export or import as JSON. Imports are sanitized, so a hand-edited or outdated file can't break the editor. Any exported workflow can be run headlessly with a `POST` to `/api/run`.
+- **In control.** Stop a run at any time (the server stops scheduling new steps, so no more tokens are spent). Keyboard shortcuts cover running, stopping, duplicating and deleting; press `?` to see them.
+- **Works on any screen.** On laptops and phones the step library and inspector become slide-over panels, so the canvas keeps its room.
 
 ## Templates
+
+![Template gallery](docs/templates.png)
 
 | Template | What it shows |
 | --- | --- |
@@ -105,6 +116,7 @@ and set `CONDUIT_MODE=live` in `.env.local`, or copy `.env.example` to `.env.loc
 | `SLACK_WEBHOOK_URL` | Lets Slack steps really post |
 | `CONDUIT_MAX_RUNS_PER_10_MIN` | Per-IP live-run limit (default 20) |
 | `CONDUIT_DISABLE_HTTP_STEP` | Set to `1` to turn off HTTP request steps |
+| `NEXT_PUBLIC_SITE_URL` | Public URL, used for social preview images |
 
 ### Run a workflow headlessly
 
@@ -118,7 +130,7 @@ curl -N http://localhost:3000/api/run \
 
 ## Deploy
 
-The app deploys to Vercel with no configuration. For a public portfolio link, deploy **without** an API key: visitors get the full experience in demo mode and you pay nothing. If you do add a key, keep the per-IP rate limit on and set a spend limit in the Claude Console.
+The app deploys to Vercel with no configuration. Set `NEXT_PUBLIC_SITE_URL` to your deployment URL so link previews (LinkedIn, Slack, X) show the social card. For a public portfolio link, deploy **without** an API key: visitors get the full experience in demo mode and you pay nothing. If you do add a key, keep the per-IP rate limit on and set a spend limit in the Claude Console.
 
 ## Security notes
 
@@ -142,4 +154,4 @@ The app deploys to Vercel with no configuration. For a public portfolio link, de
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
