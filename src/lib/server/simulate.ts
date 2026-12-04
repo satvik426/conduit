@@ -86,6 +86,14 @@ export function simulatePrompt(system: string, prompt: string) {
     .slice(0, 160)
     .trim();
 
+  if (all.includes("digest")) {
+    const field = (key: string) => prompt.match(new RegExp(`"?${key}"?\\s*:\\s*"?([^",}\\n]+)`))?.[1]?.trim();
+    const repo = field("name") ?? "The repository";
+    const stars = Number(field("stars")) || 0;
+    const issues = Number(field("open_issues")) || 0;
+    const forks = Number(field("forks")) || 0;
+    return `${repo} is at ${stars.toLocaleString("en-US")} stars and ${forks.toLocaleString("en-US")} forks, with the latest push a few hours ago. There are ${issues} open issues, so a short triage pass this week would keep the backlog in check.`;
+  }
   if (all.includes("linkedin")) {
     return `Most teams don't have an AI problem. They have a hand-off problem.\n\nWe mapped every manual step in our pipeline and found that the slowest part wasn't the work, it was waiting for someone to move it forward.\n\nThree changes made the difference:\n1. Let the system triage, and let people decide.\n2. Keep every automated step visible and reversible.\n3. Measure time-to-first-response, not volume.\n\nWhat is the one hand-off you would automate first?`;
   }
@@ -103,4 +111,37 @@ export function simulatePrompt(system: string, prompt: string) {
     return `- Main point: ${subject || "the input describes a request that needs follow-up"}\n- Action needed: review and respond within one business day\n- Risk: low; no blockers identified`;
   }
   return `Here is a draft based on your input:\n\n${subject || "(empty input)"}\n\nNext step: review, adjust the tone, and send.`;
+}
+
+// Stand-in for the HTTP step when outbound requests are disabled (public demo).
+// GitHub repository URLs get a realistic repo payload so the digest template
+// runs end to end; any other URL gets a small, clearly labelled sample.
+export function simulateHttp(url: URL, method: string) {
+  const repo = url.hostname === "api.github.com" ? url.pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/?$/) : null;
+  if (repo && method === "GET") {
+    const [, owner, name] = repo;
+    return {
+      status: 200,
+      data: {
+        full_name: `${owner}/${name}`,
+        description: "Sample repository data (HTTP requests are disabled on this deployment).",
+        stargazers_count: 2841,
+        forks_count: 312,
+        open_issues_count: 47,
+        watchers_count: 2841,
+        default_branch: "main",
+        pushed_at: new Date(Date.now() - 3 * 3600_000).toISOString(),
+        html_url: `https://github.com/${owner}/${name}`,
+      },
+    };
+  }
+  return {
+    status: 200,
+    data: {
+      ok: true,
+      method,
+      url: url.toString(),
+      note: "Sample response. HTTP requests are disabled on this deployment.",
+    },
+  };
 }

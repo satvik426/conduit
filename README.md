@@ -120,7 +120,7 @@ and set `CONDUIT_MODE=live` in `.env.local`, or copy `.env.example` to `.env.loc
 | `CONDUIT_MODE` | Force `live` or `demo` |
 | `SLACK_WEBHOOK_URL` | Lets Slack steps really post |
 | `CONDUIT_MAX_RUNS_PER_10_MIN` | Per-IP live-run limit (default 20) |
-| `CONDUIT_DISABLE_HTTP_STEP` | Set to `1` to turn off HTTP request steps |
+| `CONDUIT_DISABLE_HTTP_STEP` | Set to `1` so HTTP steps return sample data instead of making real requests |
 | `NEXT_PUBLIC_SITE_URL` | Public URL, used for social preview images |
 
 ### Run a workflow headlessly
@@ -145,7 +145,7 @@ The app deploys to Vercel with no configuration. Set `NEXT_PUBLIC_SITE_URL` to y
   - Every address a hostname resolves to must be public unicast; loopback, private, link-local, CGNAT and IPv4-mapped forms are all rejected (checked with `ipaddr.js`).
   - The connection is pinned to the address that was validated, so DNS rebinding cannot swap it.
   - Redirects are refused, requests time out after 10 seconds, and responses are capped at 1 MB.
-  - Set `CONDUIT_DISABLE_HTTP_STEP=1` to switch the step off entirely on a public deployment.
+  - Set `CONDUIT_DISABLE_HTTP_STEP=1` on a public deployment: the step then makes no outbound requests and returns sample data (marked `sim`), so templates still run end to end.
 - Secrets live only in server environment variables, never in workflow JSON.
 - Email steps never send. Slack steps send only when the operator configures a webhook.
 

@@ -2,7 +2,7 @@ import "server-only";
 import type { NodeConfig, NodeType, TokenUsage } from "@/lib/workflow/types";
 import { parseJsonSafe, render, renderJson, stringify, type TemplateScope } from "@/lib/workflow/template";
 import { callClaude, type RunMode } from "./claude";
-import { simulateClassify, simulateExtract, simulatedLatency, simulatePrompt } from "./simulate";
+import { simulateClassify, simulateExtract, simulatedLatency, simulateHttp, simulatePrompt } from "./simulate";
 import { safeFetch } from "./safe-fetch";
 
 export interface NodeResult {
@@ -171,19 +171,22 @@ export const EXECUTORS: Record<NodeType, Executor> = {
   },
 
   async httpRequest({ config, scope }) {
-    if (process.env.CONDUIT_DISABLE_HTTP_STEP === "1") {
-      throw new Error("HTTP requests are disabled on this deployment.");
-    }
     const rawUrl = render(config.url, scope).trim();
-    let hostname = "";
+    let url: URL;
     try {
-      hostname = new URL(rawUrl).hostname;
+      url = new URL(rawUrl);
     } catch {
       throw new Error("The URL is not valid.");
     }
+    const hostname = url.hostname;
     if (INTERNAL_NAME.test(hostname)) throw new Error("Private and local network addresses are blocked.");
 
     const method = ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(config.method) ? config.method : "GET";
+    if (process.env.CONDUIT_DISABLE_HTTP_STEP === "1") {
+      // Public demo: no outbound traffic, so return sample data instead.
+      await simulatedLatency();
+      return { output: simulateHttp(url, method), simulated: true };
+    }
     const body = config.body?.trim() && method !== "GET" ? JSON.stringify(renderJson(config.body, scope)) : undefined;
     const res = await safeFetch(rawUrl, { method, body });
 
