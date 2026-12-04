@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { AlertTriangle, Check, CopyPlus, Copy, Info, Trash2, X } from "lucide-react";
 import { useStudio, type FlowNode, type StepResult } from "@/lib/store";
 import { KIND_META, NODE_DEFINITIONS, isTrigger, type FieldDef } from "@/lib/workflow/registry";
 import { StepIcon } from "./icons";
+import { Select } from "./Select";
 
 export function Inspector() {
   const selectedId = useStudio((s) => s.selectedId);
@@ -87,7 +88,7 @@ function StepInspector({ node }: { node: FlowNode }) {
               role="tab"
               aria-selected={tab === t}
               onClick={() => setTab(t)}
-              className={`flex-1 rounded-md py-1 capitalize transition-colors ${
+              className={`flex-1 rounded-md py-1 transition-colors ${
                 tab === t ? "bg-panel-3 text-text" : "text-muted hover:text-text"
               }`}
             >
@@ -125,21 +126,26 @@ function Field({ field, value, onChange }: { field: FieldDef; value: string; onC
     }
   }, [field.type, value]);
 
+  const labelId = useId();
   const base =
-    "w-full rounded-lg border border-line bg-panel-2 px-3 text-[13px] text-text outline-none transition-colors placeholder:text-faint focus:border-line-strong";
+    "w-full rounded-lg border border-line bg-panel-2 px-3 text-[13px] text-text outline-none transition-colors placeholder:text-faint hover:border-line-strong focus:border-line-strong focus:bg-panel-3";
+
+  if (field.type === "select") {
+    return (
+      <div>
+        <span id={labelId} className="mb-1.5 block text-[12px] font-medium text-muted">
+          {field.label}
+        </span>
+        <Select value={value} options={field.options ?? []} onChange={onChange} labelledBy={labelId} />
+        {field.help && <span className="mt-1 block text-[11.5px] leading-4 text-faint">{field.help}</span>}
+      </div>
+    );
+  }
 
   return (
     <label className="block">
       <span className="mb-1.5 block text-[12px] font-medium text-muted">{field.label}</span>
-      {field.type === "select" ? (
-        <select value={value} onChange={(e) => onChange(e.target.value)} className={`${base} h-9`}>
-          {field.options?.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      ) : field.type === "text" ? (
+      {field.type === "text" ? (
         <input
           value={value}
           onChange={(e) => onChange(e.target.value)}

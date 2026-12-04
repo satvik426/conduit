@@ -8,7 +8,7 @@ export interface FieldDef {
   type: FieldType;
   placeholder?: string;
   help?: string;
-  options?: { value: string; label: string }[];
+  options?: { value: string; label: string; hint?: string }[];
   rows?: number;
 }
 
@@ -27,15 +27,15 @@ export interface NodeDefinition {
 }
 
 export const MODEL_OPTIONS = [
-  { value: "claude-opus-5-5", label: "Claude Opus 5.5" },
-  { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
-  { value: "claude-haiku-5-5", label: "Claude Haiku 5.5" },
+  { value: "claude-opus-5-5", label: "Claude Opus 5.5", hint: "Most capable, best for nuanced writing" },
+  { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", hint: "Balanced speed, quality and cost" },
+  { value: "claude-haiku-5-5", label: "Claude Haiku 5.5", hint: "Fastest and cheapest, great for routing" },
 ];
 
 const EFFORT_OPTIONS = [
-  { value: "low", label: "Low (fast, cheap)" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High (most thorough)" },
+  { value: "low", label: "Low", hint: "Quick answers, fewest tokens" },
+  { value: "medium", label: "Medium", hint: "A good default for most steps" },
+  { value: "high", label: "High", hint: "Most thorough reasoning, slower" },
 ];
 
 const modelField: FieldDef = {

@@ -73,6 +73,16 @@ body {
   outline-offset: 2px;
 }
 
+/* Text fields show focus through their border instead of a heavy outline ring. */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[role="combobox"]:focus-visible {
+  outline: none;
+  border-color: color-mix(in oklab, var(--kind-ai) 55%, var(--line-strong));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--kind-ai) 14%, transparent);
+}
+
 /* ---------- React Flow theming ---------- */
 
 .react-flow {
@@ -228,4 +238,9 @@ body {
   .edge-running path.react-flow__edge-path {
     animation: none;
   }
+}
+
+/* Borderless inline fields (search, workflow name) signal focus with their background. */
+input.bg-transparent:focus-visible {
+  box-shadow: none;
 }
