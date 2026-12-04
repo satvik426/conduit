@@ -9,6 +9,12 @@
   Drag triggers, Claude-powered steps, branching logic and real actions onto a canvas, then run the whole graph and watch every step execute live.
 </p>
 
+<p align="center">
+  <a href="https://conduit-six-omega.vercel.app"><strong>Live demo</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#run-it-locally">Run it locally</a>
+</p>
+
 ![Conduit editor after running the inbound lead qualification workflow](docs/screenshot.png)
 
 > Built with Next.js 16, React 19, TypeScript, React Flow and the Anthropic SDK.
@@ -87,7 +93,6 @@ src/
     workflow/             shared types, step registry, templates, validation, template language, pricing
     server/               engine, step executors, Claude client, demo simulator, rate limiter
     store.ts              editor state and run-stream consumer
-.claude/skills/           project skills for Claude Code (add a step type, verify the app)
 ```
 
 ## Run it locally

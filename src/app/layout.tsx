@@ -13,7 +13,7 @@ const instrument = Instrument_Serif({
 });
 
 const description =
-  "Design, run and debug AI automations on a visual canvas. Triggers, Claude-powered steps, branching logic and real actions, with a live execution trace.";
+  "Design, run and debug AI automations on a visual canvas, with Claude-powered steps, branching logic and a live trace.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
@@ -23,6 +23,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Conduit · Visual AI workflow automation",
     description,
+    siteName: "Conduit",
     type: "website",
   },
   twitter: { card: "summary_large_image", title: "Conduit", description },

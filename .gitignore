@@ -43,5 +43,7 @@ next-env.d.ts
 # keep the example env file
 !.env.example
 
-# local Claude Code settings
-.claude/settings.local.json
+# local editor and agent tooling
+.claude/
+AGENTS.md
+CLAUDE.md
